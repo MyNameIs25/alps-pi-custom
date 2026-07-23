@@ -44,7 +44,7 @@ pi install git:https://github.com/MrCKR/alps-pi
 扩展特点：
 
 - 消息线框默认启用，无需每次手动打开。
-- Pretty Codeblocks 默认开启，会美化 Markdown fenced code blocks、保留语法高亮、隐藏反引号围栏，并在代码背景内保留一格横向留白。
+- Pretty Codeblocks 默认开启，会美化 Markdown fenced code blocks、保留语法高亮、隐藏反引号围栏，并在代码背景内保留一格横向留白；背景默认不再用真实空格补齐终端宽度，避免换行复制产生大段空格。
 - 固定底部输入框默认开启，可以在 `/alps-pi` 设置界面关闭。
 - 美化输入框默认开启，会显示完整输入框线框，并把模型、thinking、上下文进度和耗时嵌入边框。
 - 内置 Animations 默认开启，会完整替代外部 `pi-animations` 的底部 Working/Thinking/Tool 动画，并兼容替换 Pi hidden thinking 的 `Thinking...`。
@@ -112,7 +112,7 @@ Esc/q 关闭
 - header
 - overlay
 
-开启 `Pretty Codeblocks` 后，扩展会美化所有 Markdown fenced code blocks：隐藏反引号围栏、显示语言标签、沿用 Pi 语法高亮，并使用独立背景色。该开关会立即安装或恢复 `Markdown.renderToken` patch，`session_shutdown` 时也会安全释放；如果该方法已被后续扩展接管，alps-pi 会跳过恢复，避免覆盖其它 wrapper。仍可通过 `PI_PRETTY_CODEBLOCKS_COMPACT=1`、`PI_PRETTY_CODEBLOCKS_BOX=1` 和 `PI_PRETTY_CODEBLOCKS_LANG=0` 调整显示。
+开启 `Pretty Codeblocks` 后，扩展会美化所有 Markdown fenced code blocks：隐藏反引号围栏、显示语言标签、沿用 Pi 语法高亮，并使用只包裹内容与一格 padding 的独立背景色，避免视觉换行时把整行空格复制进剪贴板。该开关会立即安装或恢复 `Markdown.renderToken` patch，`session_shutdown` 时也会安全释放；如果该方法已被后续扩展接管，alps-pi 会跳过恢复，避免覆盖其它 wrapper。可通过 `PI_PRETTY_CODEBLOCKS_FULL_WIDTH=1` 恢复整行背景，也可使用 `PI_PRETTY_CODEBLOCKS_BOX=1` 和 `PI_PRETTY_CODEBLOCKS_LANG=0` 调整显示；旧的 `PI_PRETTY_CODEBLOCKS_COMPACT=0/1` 仍保持兼容。
 
 从独立 `pi-pretty-codeblocks` 迁移时，请先从 Pi packages 中移除 `https://github.com/vvv850/pi-pretty-codeblocks`，然后完整重启 Pi；不要同时加载两份 Markdown patch。第三方来源与 MIT 授权见 `THIRD_PARTY_NOTICES.md`。
 

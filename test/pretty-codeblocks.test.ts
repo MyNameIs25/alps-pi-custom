@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Markdown } from "@earendil-works/pi-tui";
 import { createPrettyCodeblocksRuntime } from "../src/features/pretty-codeblocks/index.ts";
+import { trimTrailingRenderPadding } from "../src/features/chrome-frame/chrome.ts";
 import { stripAnsi } from "./helpers.test.ts";
 
 function createMarkdown(text: string): Markdown {
@@ -57,14 +58,75 @@ test("普通 code block 在背景内保留一格横向 padding", () => {
 	}
 });
 
-test("默认 full-width code block 保留左侧 padding 并补齐背景", () => {
+test("默认 code block 背景只覆盖内容与一格 padding", () => {
 	const runtime = createPrettyCodeblocksRuntime({ boxStyle: false, showLangLabel: false });
+	try {
+		runtime.setEnabled(true);
+		const line = createMarkdown("```ts\nvalue\n```").render(12)[0]!;
+		const background = "\x1b[48;2;34;36;58m";
+		const backgroundText = line.slice(background.length, line.lastIndexOf("\x1b[0m"));
+		assert.equal(stripAnsi(backgroundText), " value ");
+	} finally {
+		runtime.dispose();
+	}
+});
+
+test("默认 code block 换行后不会留下整行宽度的可复制空格", () => {
+	const runtime = createPrettyCodeblocksRuntime({ boxStyle: false, showLangLabel: false });
+	try {
+		runtime.setEnabled(true);
+		const rendered = createMarkdown("```sh\nalpha beta gamma\n```").render(10);
+		const copiedLines = trimTrailingRenderPadding(rendered).map(stripAnsi);
+		assert.ok(copiedLines.length > 1);
+		for (const line of copiedLines) {
+			assert.ok(line.length - line.trimEnd().length <= 1, JSON.stringify(line));
+		}
+	} finally {
+		runtime.dispose();
+	}
+});
+
+test("显式 full-width code block 仍可补齐整行背景", () => {
+	const runtime = createPrettyCodeblocksRuntime({ fullWidth: true, boxStyle: false, showLangLabel: false });
 	try {
 		runtime.setEnabled(true);
 		const line = createMarkdown("```ts\nvalue\n```").render(12)[0]!;
 		assert.equal(stripAnsi(line), " value      ");
 	} finally {
 		runtime.dispose();
+	}
+});
+
+test("环境变量可恢复 full-width 并兼容旧 COMPACT 开关", () => {
+	const previousFullWidth = process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH;
+	const previousCompact = process.env.PI_PRETTY_CODEBLOCKS_COMPACT;
+	const renderBackgroundText = () => {
+		const runtime = createPrettyCodeblocksRuntime({ boxStyle: false, showLangLabel: false });
+		try {
+			runtime.setEnabled(true);
+			const line = createMarkdown("```ts\nvalue\n```").render(12)[0]!;
+			const background = "\x1b[48;2;34;36;58m";
+			return stripAnsi(line.slice(background.length, line.lastIndexOf("\x1b[0m")));
+		} finally {
+			runtime.dispose();
+		}
+	};
+	try {
+		process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH = "1";
+		process.env.PI_PRETTY_CODEBLOCKS_COMPACT = "1";
+		assert.equal(renderBackgroundText(), " value      ");
+
+		delete process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH;
+		process.env.PI_PRETTY_CODEBLOCKS_COMPACT = "0";
+		assert.equal(renderBackgroundText(), " value      ");
+
+		process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH = "0";
+		assert.equal(renderBackgroundText(), " value ");
+	} finally {
+		if (previousFullWidth === undefined) delete process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH;
+		else process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH = previousFullWidth;
+		if (previousCompact === undefined) delete process.env.PI_PRETTY_CODEBLOCKS_COMPACT;
+		else process.env.PI_PRETTY_CODEBLOCKS_COMPACT = previousCompact;
 	}
 });
 
