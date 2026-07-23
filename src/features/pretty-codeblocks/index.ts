@@ -129,8 +129,12 @@ function renderPrettyCodeBlock(
 }
 
 function resolveOptions(options: PrettyCodeblocksOptions): Required<PrettyCodeblocksOptions> {
+	const fullWidthEnv = process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH;
+	const defaultFullWidth = fullWidthEnv === undefined
+		? process.env.PI_PRETTY_CODEBLOCKS_COMPACT === "0"
+		: fullWidthEnv === "1";
 	return {
-		fullWidth: options.fullWidth ?? process.env.PI_PRETTY_CODEBLOCKS_COMPACT !== "1",
+		fullWidth: options.fullWidth ?? defaultFullWidth,
 		boxStyle: options.boxStyle ?? process.env.PI_PRETTY_CODEBLOCKS_BOX === "1",
 		showLangLabel: options.showLangLabel ?? process.env.PI_PRETTY_CODEBLOCKS_LANG !== "0",
 	};
