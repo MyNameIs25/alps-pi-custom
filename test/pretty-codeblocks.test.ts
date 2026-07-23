@@ -44,6 +44,43 @@ test("启用后 fenced code block 显示语言标签、背景和语法高亮且�
 	}
 });
 
+test("普通 code block 在背景内保留一格横向 padding", () => {
+	const runtime = createPrettyCodeblocksRuntime({ fullWidth: false, boxStyle: false, showLangLabel: false });
+	try {
+		runtime.setEnabled(true);
+		const line = createMarkdown("```ts\nvalue\n```").render(12)[0]!;
+		const background = "\x1b[48;2;34;36;58m";
+		const backgroundText = line.slice(background.length, line.lastIndexOf("\x1b[0m"));
+		assert.equal(stripAnsi(backgroundText), " value ");
+	} finally {
+		runtime.dispose();
+	}
+});
+
+test("默认 full-width code block 保留左侧 padding 并补齐背景", () => {
+	const runtime = createPrettyCodeblocksRuntime({ boxStyle: false, showLangLabel: false });
+	try {
+		runtime.setEnabled(true);
+		const line = createMarkdown("```ts\nvalue\n```").render(12)[0]!;
+		assert.equal(stripAnsi(line), " value      ");
+	} finally {
+		runtime.dispose();
+	}
+});
+
+test("普通 code block 的 padding 在窄宽度下不会溢出", () => {
+	const runtime = createPrettyCodeblocksRuntime({ fullWidth: false, boxStyle: false, showLangLabel: false });
+	try {
+		runtime.setEnabled(true);
+		for (const width of [1, 2, 3]) {
+			const lines = createMarkdown("```ts\nvalue\n```").render(width);
+			assert.ok(lines.every((line) => stripAnsi(line).length <= width), `width=${width}`);
+		}
+	} finally {
+		runtime.dispose();
+	}
+});
+
 test("关闭后恢复 Pi 原始 fenced code block 渲染", () => {
 	const runtime = createPrettyCodeblocksRuntime({ fullWidth: false });
 	try {

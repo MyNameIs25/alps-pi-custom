@@ -11,7 +11,7 @@ import {
 	UserMessageComponent,
 } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
-import { isEmptyMessageChrome, renderCompactThinkingBox, renderNeonBox } from "./chrome.ts";
+import { isEmptyMessageChrome, renderCompactThinkingBox, renderNeonBox, trimTrailingRenderPadding } from "./chrome.ts";
 import { isChromeFrameDebugEnabled, summarizeChromeFrameCacheKey, writeChromeFrameDebugLog, type ChromeFrameDebugBranch } from "./debug.ts";
 import { containsImageLine, isImageEscapeLine } from "./image.ts";
 import { cloneDefaultSettings, type AlpsPiSettings, type AssistantFrameStyle } from "../../settings.ts";
@@ -903,10 +903,14 @@ export function createWrappedRender(
 			if (numericWidth < 8) {
 				branch = "narrowFallback";
 				const rawFallback = fallback();
-				innerLines = rawFallback;
-				displayedLines = rawFallback;
 				const lines = sanitizeNarrowFallbackLines(rawFallback, numericWidth);
-				return debugReturn ? debugReturn(lines, branch) : lines;
+				const assistantFrameStyle = getGlobalPatchState().config.settings.chromeFrame.assistantFrameStyle;
+				const outputLines = kind === "assistant" && assistantFrameStyle !== "box"
+					? trimTrailingRenderPadding(lines)
+					: lines;
+				innerLines = rawFallback;
+				displayedLines = outputLines;
+				return debugReturn ? debugReturn(outputLines, branch) : outputLines;
 			}
 			const state = getGlobalPatchState();
 			const config = state.config;
@@ -914,9 +918,10 @@ export function createWrappedRender(
 			if (kind === "assistant" && assistantFrameStyle === "none") {
 				branch = "fallback";
 				const rawFallback = fallback();
+				const copyFriendlyLines = trimTrailingRenderPadding(rawFallback);
 				innerLines = rawFallback;
-				displayedLines = rawFallback;
-				return debugReturn ? debugReturn(rawFallback, branch) : rawFallback;
+				displayedLines = copyFriendlyLines;
+				return debugReturn ? debugReturn(copyFriendlyLines, branch) : copyFriendlyLines;
 			}
 			innerWidth = Math.max(1, numericWidth - 4);
 			innerLines = asLines(originalRender.call(instance, innerWidth));
@@ -928,7 +933,11 @@ export function createWrappedRender(
 			if (Boolean(extra.forceImageFallback) && containsImageLine(displayedLines)) {
 				branch = "imageFallback";
 				const rawFallback = fallback();
-				return debugReturn ? debugReturn(rawFallback, branch) : rawFallback;
+				const outputLines = kind === "assistant" && assistantFrameStyle !== "box"
+					? trimTrailingRenderPadding(rawFallback)
+					: rawFallback;
+				displayedLines = outputLines;
+				return debugReturn ? debugReturn(outputLines, branch) : outputLines;
 			}
 			const innerKey = displayedLines.join("\n");
 			const styleKey = createStyleSignature(id, renderKind, status, toolName, config, state.configVersion, Boolean(instance?.expanded));
@@ -962,9 +971,13 @@ export function createWrappedRender(
 			try {
 				branch = "errorFallback";
 				const rawFallback = fallback();
+				const assistantFrameStyle = getGlobalPatchState().config.settings.chromeFrame.assistantFrameStyle;
+				const outputLines = kind === "assistant" && assistantFrameStyle !== "box"
+					? trimTrailingRenderPadding(rawFallback)
+					: rawFallback;
 				innerLines = innerLines ?? rawFallback;
-				displayedLines = displayedLines ?? rawFallback;
-				return debugReturn ? debugReturn(rawFallback, branch, error) : rawFallback;
+				displayedLines = displayedLines ?? outputLines;
+				return debugReturn ? debugReturn(outputLines, branch, error) : outputLines;
 			} catch (fallbackError) {
 				return debugReturn ? debugReturn([], "errorFallback", fallbackError) : [];
 			}

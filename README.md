@@ -44,7 +44,7 @@ pi install git:https://github.com/MrCKR/alps-pi
 扩展特点：
 
 - 消息线框默认启用，无需每次手动打开。
-- Pretty Codeblocks 默认开启，会美化 Markdown fenced code blocks、保留语法高亮并隐藏反引号围栏。
+- Pretty Codeblocks 默认开启，会美化 Markdown fenced code blocks、保留语法高亮、隐藏反引号围栏，并在代码背景内保留一格横向留白。
 - 固定底部输入框默认开启，可以在 `/alps-pi` 设置界面关闭。
 - 美化输入框默认开启，会显示完整输入框线框，并把模型、thinking、上下文进度和耗时嵌入边框。
 - 内置 Animations 默认开启，会完整替代外部 `pi-animations` 的底部 Working/Thinking/Tool 动画，并兼容替换 Pi hidden thinking 的 `Thinking...`。
@@ -54,7 +54,7 @@ pi install git:https://github.com/MrCKR/alps-pi
 - 运行期 monkey patch 和固定输入框 runtime 可回滚。
 - 普通空消息不会渲染成空白框。
 - 消息正文不铺大面积背景色，只渲染边框、标题和正文颜色。
-- assistant 正文支持完整框、仅上下边框和无框三种样式，方便复制回复内容。
+- assistant 正文支持完整框、仅上下边框和无框三种样式；后两种会移除渲染器补出的行尾空格，方便复制回复内容。
 
 ## 命令
 
@@ -80,8 +80,8 @@ Shortcuts           管理底部输入框快捷键
 `Assistant Frame` 三种样式：
 
 - `BOX`：保留完整上下左右边框。
-- `HORIZONTAL`：保留标题顶边和耗时底边，正文行不绘制左右 `│`，适合终端原生多行复制。
-- `NONE`：使用 Pi 原生 assistant 渲染，不添加 Alps 外框。
+- `HORIZONTAL`：保留标题顶边和耗时底边，正文行不绘制左右 `│`，也不补齐行尾空格，适合终端原生多行复制。
+- `NONE`：使用 Pi 原生 assistant 渲染，不添加 Alps 外框，并移除 Pi Markdown 渲染器补出的行尾空格。
 
 操作方式：
 

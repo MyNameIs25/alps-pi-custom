@@ -43,10 +43,16 @@ function applyBackground(line: string, width: number): string {
 	return BG + line.replace(/\x1b\[0m/g, RESET + BG) + pad + RESET;
 }
 
-function applyInlineBackground(line: string, width: number, fullWidth: boolean): string {
-	if (fullWidth) return applyBackground(line, width);
-	if (!line) return BG + " " + RESET;
-	return BG + line.replace(/\x1b\[0m/g, RESET + BG) + RESET;
+function applyInlineBackground(
+	line: string,
+	width: number,
+	fullWidth: boolean,
+	paddingX: number,
+): string {
+	const padding = repeat(" ", paddingX);
+	const padded = padding + line + padding;
+	if (fullWidth) return applyBackground(padded, width);
+	return BG + padded.replace(/\x1b\[0m/g, RESET + BG) + RESET;
 }
 
 function styledBorder(theme: any, text: string): string {
@@ -84,11 +90,13 @@ function renderPrettyCodeBlock(
 
 	if (!options.boxStyle) {
 		const output: string[] = [];
+		const paddingX = width >= 3 ? 1 : 0;
+		const contentWidth = Math.max(1, width - paddingX * 2);
 		if (options.showLangLabel && lang) output.push(styledBorder(theme, ` ${lang} `));
 		for (const rawLine of codeLines(theme, token.text || "", lang || undefined)) {
-			const wrapped = wrapTextWithAnsi(rawLine, Math.max(1, width));
+			const wrapped = wrapTextWithAnsi(rawLine, contentWidth);
 			for (const part of wrapped.length ? wrapped : [""]) {
-				output.push(applyInlineBackground(part, width, options.fullWidth));
+				output.push(applyInlineBackground(part, width, options.fullWidth, paddingX));
 			}
 		}
 		if (nextTokenType && nextTokenType !== "space") output.push("");
