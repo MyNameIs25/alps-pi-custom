@@ -56,6 +56,7 @@ type MainSettingId =
 	| "chromeFrame.compactEditTool"
 	| "fixedBottomEditor.enabled"
 	| "beautifiedInput.enabled"
+	| "prettyCodeblocks.enabled"
 	| "animations"
 	| "shortcuts";
 
@@ -290,6 +291,13 @@ export class AlpsPiSettingsComponent extends Container {
 				values: [ON, OFF],
 			},
 			{
+				id: "prettyCodeblocks.enabled",
+				label: "Pretty Codeblocks",
+				description: "美化 Markdown fenced code blocks",
+				currentValue: booleanLabel(settings.prettyCodeblocks.enabled),
+				values: [ON, OFF],
+			},
+			{
 				id: "animations",
 				label: "Animations",
 				description: "配置底部与 hidden thinking 内置动画",
@@ -344,6 +352,10 @@ export class AlpsPiSettingsComponent extends Container {
 				this.syncMainValue("fixedBottomEditor.enabled", state.config.settings.fixedBottomEditor.enabled);
 				return;
 			}
+			case "prettyCodeblocks.enabled":
+				state.config.settings.prettyCodeblocks.enabled = booleanValue(newValue);
+				this.ops.onSettingsChanged(state.config.settings);
+				return;
 		}
 	}
 
@@ -355,6 +367,7 @@ export class AlpsPiSettingsComponent extends Container {
 		this.syncMainValue("chromeFrame.compactEditTool", settings.chromeFrame.compactEditTool);
 		this.syncMainValue("fixedBottomEditor.enabled", settings.fixedBottomEditor.enabled);
 		this.syncMainValue("beautifiedInput.enabled", settings.beautifiedInput.enabled);
+		this.syncMainValue("prettyCodeblocks.enabled", settings.prettyCodeblocks.enabled);
 	}
 
 	private syncMainValue(id: MainSettingId, value: boolean | AssistantFrameStyle): void {

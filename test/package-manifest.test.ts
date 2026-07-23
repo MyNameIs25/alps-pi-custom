@@ -22,6 +22,7 @@ test("package.json 声明 pi 扩展入口且不依赖本机 file 路径", async 
 	assert.ok(packageJson.files?.includes("src"));
 	assert.ok(packageJson.files?.includes("themes"));
 	assert.ok(packageJson.files?.includes("LICENSE"));
+	assert.ok(packageJson.files?.includes("THIRD_PARTY_NOTICES.md"));
 	assert.deepEqual(packageJson.pi?.extensions, ["./index.ts"]);
 	assert.deepEqual(packageJson.pi?.themes, ["./themes"]);
 	assert.equal(packageJson.dependencies?.["@earendil-works/pi-coding-agent"], undefined);

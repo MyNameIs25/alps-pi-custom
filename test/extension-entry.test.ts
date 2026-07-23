@@ -15,6 +15,7 @@ function createHarness(options: { failEnable?: boolean; configureFailure?: boole
 	const handlers = new Map<string, Function[]>();
 	const commands = new Map<string, any>();
 	const runtimeCalls: string[] = [];
+	const prettyCodeblocksCalls: string[] = [];
 	const disposePatchEnabledSnapshots: boolean[] = [];
 	let enabled = false;
 	const runtime: BottomInputRuntime = {
@@ -80,6 +81,21 @@ function createHarness(options: { failEnable?: boolean; configureFailure?: boole
 			runtimeCalls.push("shortcuts");
 		},
 	};
+	let prettyCodeblocksEnabled = false;
+	const prettyCodeblocksRuntime = {
+		setEnabled(nextEnabled: boolean) {
+			prettyCodeblocksCalls.push(`pretty:${nextEnabled}`);
+			prettyCodeblocksEnabled = nextEnabled;
+			return prettyCodeblocksEnabled;
+		},
+		isEnabled() {
+			return prettyCodeblocksEnabled;
+		},
+		dispose() {
+			prettyCodeblocksCalls.push("pretty:dispose");
+			prettyCodeblocksEnabled = false;
+		},
+	};
 	const pi = {
 		registerCommand(name: string, options: any) {
 			commands.set(name, options);
@@ -94,12 +110,13 @@ function createHarness(options: { failEnable?: boolean; configureFailure?: boole
 		},
 	};
 
-	registerAlpsPiExtension(pi as any, { bottomInputRuntime: runtime });
+	registerAlpsPiExtension(pi as any, { bottomInputRuntime: runtime, prettyCodeblocksRuntime });
 
 	return {
 		commands,
 		disposePatchEnabledSnapshots,
 		handlers,
+		prettyCodeblocksCalls,
 		runtimeCalls,
 		emit(event: string, ctx: any = { id: "ctx" }, payload: any = {}) {
 			for (const handler of handlers.get(event) ?? []) {
@@ -149,6 +166,11 @@ test("extension load 后注册 session_start、动画事件和 session_shutdown"
 	assert.ok(harness.commands.has("shortcut:alt+s"));
 });
 
+test("extension load 按默认设置启用 Pretty Codeblocks", () => {
+	const harness = createHarness();
+	assert.deepEqual(harness.prettyCodeblocksCalls, ["pretty:true"]);
+});
+
 test("session_start 配置 animations 并调用统一 runtime", () => {
 	const harness = createHarness();
 	harness.emit("session_start", { id: "one" });
@@ -177,9 +199,11 @@ test("session_shutdown 先 dispose runtime、保留 fixedBottomEditor/beautified
 	harness.emit("session_shutdown");
 
 	assert.equal(harness.runtimeCalls.includes("dispose"), true);
+	assert.deepEqual(harness.prettyCodeblocksCalls, ["pretty:true", "pretty:dispose"]);
 	assert.deepEqual(harness.disposePatchEnabledSnapshots, [true]);
 	assert.equal((globalThis as any)[PATCH_KEY].config.settings.fixedBottomEditor.enabled, true);
 	assert.equal((globalThis as any)[PATCH_KEY].config.settings.beautifiedInput.enabled, false);
+	assert.equal((globalThis as any)[PATCH_KEY].config.settings.prettyCodeblocks.enabled, true);
 	assert.equal((globalThis as any)[PATCH_KEY].config.settings.animations.enabled, true);
 	assert.equal("bottomStatus" in (globalThis as any)[PATCH_KEY].config.settings, false);
 	assert.equal(getAnimationsPatchState().enabled, false);
@@ -225,6 +249,7 @@ test("扩展启动时读取持久化设置", () => {
 		chromeFrame: { enabled: false, assistantFrame: false, toolCompactMode: false, compactEditTool: true },
 		fixedBottomEditor: { enabled: false },
 		beautifiedInput: { enabled: false },
+		prettyCodeblocks: { enabled: false },
 		animations: { enabled: false, thinking: "aurora", fps: 8 },
 		bottomStatus: { enabled: true },
 	}), "utf-8");
@@ -239,6 +264,7 @@ test("扩展启动时读取持久化设置", () => {
 	assert.equal(settings.chromeFrame.compactEditTool, true);
 	assert.equal(settings.fixedBottomEditor.enabled, false);
 	assert.equal(settings.beautifiedInput.enabled, false);
+	assert.equal(settings.prettyCodeblocks.enabled, false);
 	assert.equal(settings.animations.enabled, false);
 	assert.equal(settings.animations.thinking, "aurora");
 	assert.equal(settings.animations.fps, 8);
@@ -246,6 +272,7 @@ test("扩展启动时读取持久化设置", () => {
 	assert.equal(harness.runtimeCalls.includes("bind:persisted"), true);
 	assert.equal(harness.runtimeCalls.includes("set:true"), false);
 	assert.equal(harness.runtimeCalls.includes("beautified:false"), true);
+	assert.deepEqual(harness.prettyCodeblocksCalls, ["pretty:false"]);
 });
 
 test("tool_execution_update 默认关闭 debug 时只记录诊断且不改变 animations runtime", () => {
@@ -487,4 +514,27 @@ test("美化输入框切换不强行安装 fixed runtime", async () => {
 
 	await harness.commands.get("alps-pi").handler("", ctx);
 	assert.deepEqual(harness.runtimeCalls, ["shortcuts", "beautified:true", "bind:command-ctx", "beautified:false", "set:false"]);
+});
+
+test("Pretty Codeblocks 设置开关立即更新 runtime 并持久化", async () => {
+	const harness = createHarness();
+	const ctx = {
+		id: "command-ctx",
+		hasUI: true,
+		ui: {
+			custom(factory: any) {
+				const component = factory({}, undefined, {}, () => {});
+				for (let i = 0; i < 6; i++) component.handleInput("\x1b[B");
+				component.handleInput(" ");
+				return Promise.resolve();
+			},
+			notify() {},
+		},
+	};
+
+	await harness.commands.get("alps-pi").handler("", ctx);
+
+	assert.deepEqual(harness.prettyCodeblocksCalls, ["pretty:true", "pretty:false"]);
+	assert.equal((globalThis as any)[PATCH_KEY].config.settings.prettyCodeblocks.enabled, false);
+	assert.equal(JSON.parse(readFileSync(process.env.ALPS_PI_SETTINGS_PATH!, "utf-8")).prettyCodeblocks.enabled, false);
 });

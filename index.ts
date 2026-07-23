@@ -7,17 +7,22 @@ import { cloneSettings, readPersistedSettings, writePersistedSettings } from "./
 import { configureBottomInputDebug } from "./src/features/bottom-input/debug.ts";
 import { createBottomInputRuntime, registerBottomInputShortcuts, type BottomInputRuntime } from "./src/features/bottom-input/index.ts";
 import { bindAnimationsSession, configureAnimations, configureAnimationsRenderRequest, disposeAnimations, handleAnimationsAgentEnd, handleAnimationsAgentStart, handleAnimationsMessageEnd, handleAnimationsMessageUpdate, handleAnimationsToolExecutionEnd, handleAnimationsToolExecutionStart, recordAnimationsLifecycleEvent } from "./src/features/animations/index.ts";
+import { createPrettyCodeblocksRuntime, type PrettyCodeblocksRuntime } from "./src/features/pretty-codeblocks/index.ts";
 
 export type AlpsPiRuntimeDeps = {
 	/** 测试注入点：生产环境使用模块级 bottom input runtime。 */
 	bottomInputRuntime?: BottomInputRuntime;
+	/** 测试注入点：生产环境使用模块级 Pretty Codeblocks runtime。 */
+	prettyCodeblocksRuntime?: PrettyCodeblocksRuntime;
 };
 
 const defaultBottomInputRuntime = createBottomInputRuntime();
+const defaultPrettyCodeblocksRuntime = createPrettyCodeblocksRuntime();
 
 /** 注册扩展入口；deps 仅供生命周期测试注入，生产环境不传。 */
 export function registerAlpsPiExtension(pi: ExtensionAPI, deps: AlpsPiRuntimeDeps = {}) {
 	const bottomInputRuntime = deps.bottomInputRuntime ?? defaultBottomInputRuntime;
+	const prettyCodeblocksRuntime = deps.prettyCodeblocksRuntime ?? defaultPrettyCodeblocksRuntime;
 
 	const state = getGlobalPatchState();
 	const persistedSettings = readPersistedSettings();
@@ -27,6 +32,7 @@ export function registerAlpsPiExtension(pi: ExtensionAPI, deps: AlpsPiRuntimeDep
 	state.config.settings.chromeFrame.compactEditTool = persistedSettings.chromeFrame.compactEditTool;
 	state.config.settings.fixedBottomEditor.enabled = persistedSettings.fixedBottomEditor.enabled;
 	state.config.settings.beautifiedInput.enabled = persistedSettings.beautifiedInput.enabled;
+	state.config.settings.prettyCodeblocks.enabled = persistedSettings.prettyCodeblocks.enabled;
 	state.config.settings.animations = { ...persistedSettings.animations };
 	state.config.settings.shortcuts = { ...persistedSettings.shortcuts };
 	configureBottomInputDebug(undefined);
@@ -41,6 +47,7 @@ export function registerAlpsPiExtension(pi: ExtensionAPI, deps: AlpsPiRuntimeDep
 	} else {
 		disablePatch();
 	}
+	prettyCodeblocksRuntime.setEnabled(state.config.settings.prettyCodeblocks.enabled);
 	registerAlpsPiCommand(pi, {
 		setFixedBottomEditorEnabled: (enabled, ctx) => {
 			const state = getGlobalPatchState();
@@ -72,6 +79,7 @@ export function registerAlpsPiExtension(pi: ExtensionAPI, deps: AlpsPiRuntimeDep
 		},
 		onSettingsChanged: (settings) => {
 			bottomInputRuntime.setShortcuts?.(settings.shortcuts);
+			prettyCodeblocksRuntime.setEnabled(settings.prettyCodeblocks.enabled);
 			configureAnimations(settings.animations);
 			writePersistedSettings(settings);
 		},
@@ -172,18 +180,23 @@ export function registerAlpsPiExtension(pi: ExtensionAPI, deps: AlpsPiRuntimeDep
 		try {
 			bottomInputRuntime.dispose();
 		} finally {
-			const state = getGlobalPatchState();
-			state.config.settings.chromeFrame.toolCompactMode = persisted.chromeFrame.toolCompactMode;
-			state.config.settings.chromeFrame.compactEditTool = persisted.chromeFrame.compactEditTool;
-			state.config.settings.fixedBottomEditor.enabled = persisted.fixedBottomEditor.enabled;
-			state.config.settings.beautifiedInput.enabled = persisted.beautifiedInput.enabled;
-			state.config.settings.animations = { ...persisted.animations };
-			state.config.settings.shortcuts = { ...persisted.shortcuts };
-			writePersistedSettings(state.config.settings);
-			configureBottomInputDebug(undefined);
-			configureAnimationsRenderRequest(undefined);
-			disposeAnimations();
-			disablePatch();
+			try {
+				prettyCodeblocksRuntime.dispose();
+			} finally {
+				const state = getGlobalPatchState();
+				state.config.settings.chromeFrame.toolCompactMode = persisted.chromeFrame.toolCompactMode;
+				state.config.settings.chromeFrame.compactEditTool = persisted.chromeFrame.compactEditTool;
+				state.config.settings.fixedBottomEditor.enabled = persisted.fixedBottomEditor.enabled;
+				state.config.settings.beautifiedInput.enabled = persisted.beautifiedInput.enabled;
+				state.config.settings.prettyCodeblocks.enabled = persisted.prettyCodeblocks.enabled;
+				state.config.settings.animations = { ...persisted.animations };
+				state.config.settings.shortcuts = { ...persisted.shortcuts };
+				writePersistedSettings(state.config.settings);
+				configureBottomInputDebug(undefined);
+				configureAnimationsRenderRequest(undefined);
+				disposeAnimations();
+				disablePatch();
+			}
 		}
 	});
 }
