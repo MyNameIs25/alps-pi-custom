@@ -92,10 +92,9 @@ export function renderCompactThinkingBox(contentLines: readonly string[], width:
 	const borderToken = COMPACT_THINKING_BORDER_TOKEN;
 	const innerWidth = Math.max(0, boxWidth - 4);
 	const content = truncateToWidth(firstCompactThinkingLine(contentLines), innerWidth, "", false);
-	const padded = padToWidth(content, innerWidth);
 	const contentLine = options.frameStyle === "horizontal"
-		? "  " + styleText(theme, borderToken, padded) + "  "
-		: styleText(theme, borderToken, "│") + " " + styleText(theme, borderToken, padded) + " " + styleText(theme, borderToken, "│");
+		? "  " + styleText(theme, borderToken, content)
+		: styleText(theme, borderToken, "│") + " " + styleText(theme, borderToken, padToWidth(content, innerWidth)) + " " + styleText(theme, borderToken, "│");
 	return [
 		buildCompactThinkingTopBorder(label, boxWidth, theme, borderToken, style.label, options),
 		contentLine,
@@ -129,8 +128,8 @@ function wrapContentLine(line: string, innerWidth: number, hasImage: boolean): s
 function renderContentLine(line: string, width: number, theme: ThemeLike, borderToken: string, textToken: string, frameStyle: "box" | "horizontal"): string {
 	const innerWidth = Math.max(0, width - 4);
 	const clipped = truncateToWidth(line, innerWidth, "", false);
+	if (frameStyle === "horizontal") return clipped ? "  " + styleText(theme, textToken, clipped) : "";
 	const padded = padToWidth(clipped, innerWidth);
-	if (frameStyle === "horizontal") return "  " + styleText(theme, textToken, padded) + "  ";
 	return styleText(theme, borderToken, "│") + " " + styleText(theme, textToken, padded) + " " + styleText(theme, borderToken, "│");
 }
 
@@ -142,6 +141,11 @@ function stripControlMarkers(line: string): string {
 function sanitizeContentLines(lines: readonly string[]): string[] {
 	const raw = lines.length > 0 ? lines : [""];
 	return raw.map((line) => isImageEscapeLine(line) ? String(line) : sanitizeTerminalText(line, { preserveSgr: true }));
+}
+
+/** 移除 TUI 为行宽补出的尾随空格；图片协议行必须保持原样。 */
+export function trimTrailingRenderPadding(lines: readonly string[]): string[] {
+	return lines.map((line) => isImageEscapeLine(line) ? String(line) : String(line).replace(/ +$/u, ""));
 }
 
 function isBlankAfterControlMarkers(line: string): boolean {
@@ -199,13 +203,14 @@ export function renderNeonBox(kind: ChromeKind, contentLines: readonly string[],
 		isBlankAfterControlMarkers,
 		isImageEscapeLine,
 	);
-	const rawLines = sanitizeContentLines(trimBoundaryBlankContentLines(kind, markers.lines));
+	const frameStyle = options.frameStyle ?? "box";
+	const sanitizedLines = sanitizeContentLines(trimBoundaryBlankContentLines(kind, markers.lines));
+	const rawLines = frameStyle === "horizontal" ? trimTrailingRenderPadding(sanitizedLines) : sanitizedLines;
 	if (isEmptyMessageChrome(kind, rawLines)) return [];
 	const status = options.status;
 	const style = getChromeStyle(kind, { toolName: options.toolName, status }, options.config ?? DEFAULT_CONFIG);
 	const label = getChromeLabel(kind, { toolName: options.toolName, status });
 	const innerWidth = Math.max(1, boxWidth - 4);
-	const frameStyle = options.frameStyle ?? "box";
 
 	const lines: string[] = [];
 	const pushTextLine = (line: string) => {
@@ -213,6 +218,10 @@ export function renderNeonBox(kind: ChromeKind, contentLines: readonly string[],
 	};
 	const pushContentLine = (line: string) => {
 		lines.push(line);
+	};
+	const renderTextLine = (line: string) => {
+		const rendered = renderContentLine(line, boxWidth, theme, style.border, style.text, frameStyle);
+		return frameStyle === "horizontal" ? rendered : applyLineBackground(theme, style.bg, rendered, boxWidth);
 	};
 	pushTextLine(buildTopBorder(label, boxWidth, theme, style.border, style.label, options.tokenText));
 	for (const raw of rawLines) {
@@ -224,13 +233,13 @@ export function renderNeonBox(kind: ChromeKind, contentLines: readonly string[],
 				if (partHasImage) {
 					pushContentLine(wrappedLine);
 				} else {
-					pushContentLine(applyLineBackground(theme, style.bg, renderContentLine(wrappedLine, boxWidth, theme, style.border, style.text, frameStyle), boxWidth));
+					pushContentLine(renderTextLine(wrappedLine));
 				}
 			}
 		}
 	}
 	if (lines.length === 1) {
-		pushContentLine(applyLineBackground(theme, style.bg, renderContentLine("", boxWidth, theme, style.border, style.text, frameStyle), boxWidth));
+		pushContentLine(renderTextLine(""));
 	}
 	pushTextLine(buildBottomBorder(boxWidth, theme, style.border, options.elapsedText));
 

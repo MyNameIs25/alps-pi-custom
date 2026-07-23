@@ -1019,7 +1019,7 @@ test("assistantFrameStyle 在 none、horizontal 和 box 间切换", () => {
 
 		render(width: number) {
 			this.calls.push(width);
-			return ["hello"];
+			return ["hello".padEnd(width)];
 		}
 	}
 	const wrapped = createWrappedRender("Assistant", "assistant", AssistantComponent.prototype.render, () => createFakeTheme());
@@ -1029,12 +1029,16 @@ test("assistantFrameStyle 在 none、horizontal 和 box 间切换", () => {
 	const fallbackInstance = new AssistantComponent();
 	assert.deepEqual(wrapped.call(fallbackInstance, 30), ["hello"]);
 	assert.deepEqual(fallbackInstance.calls, [30]);
+	const narrowFallbackInstance = new AssistantComponent();
+	assert.deepEqual(wrapped.call(narrowFallbackInstance, 6), ["hello"]);
+	assert.deepEqual(narrowFallbackInstance.calls, [6]);
 
 	state.config.settings.chromeFrame.assistantFrameStyle = "horizontal";
 	const horizontalInstance = new AssistantComponent();
 	const horizontalLines = wrapped.call(horizontalInstance, 30).map(stripAnsi);
 	assert.match(horizontalLines[0]!, /ASSISTANT/);
 	assert.doesNotMatch(horizontalLines[1]!, /│/);
+	assert.equal(horizontalLines[1], "  hello");
 	assert.deepEqual(horizontalInstance.calls, [26]);
 
 	state.config.settings.chromeFrame.assistantFrameStyle = "box";
@@ -1043,6 +1047,48 @@ test("assistantFrameStyle 在 none、horizontal 和 box 间切换", () => {
 	assert.match(boxLines[0]!, /ASSISTANT/);
 	assert.match(boxLines[1]!, /^│/);
 	assert.deepEqual(framedInstance.calls, [26]);
+});
+
+test("horizontal assistant 的图片 fallback 只移除普通文本尾随 padding", () => {
+	const kitty = "\x1b_Gf=100,a=T;AAAA\x1b\\";
+	class ImageAssistantComponent {
+		render(width: number) {
+			return ["hello".padEnd(width), kitty];
+		}
+	}
+	const state = (globalThis as any)[PATCH_KEY];
+	state.config.settings.chromeFrame.assistantFrameStyle = "horizontal";
+	const wrapped = createWrappedRender(
+		"ImageAssistant",
+		"assistant",
+		ImageAssistantComponent.prototype.render,
+		() => createFakeTheme(),
+		{ forceImageFallback: true },
+	);
+
+	assert.deepEqual(wrapped.call(new ImageAssistantComponent(), 30), ["hello", kitty]);
+});
+
+test("horizontal assistant 的异常 fallback 仍移除尾随 padding", () => {
+	let calls = 0;
+	class ThrowingAssistantComponent {
+		render(width: number) {
+			calls += 1;
+			if (calls === 1) throw new Error("boom");
+			return ["fallback".padEnd(width)];
+		}
+	}
+	const state = (globalThis as any)[PATCH_KEY];
+	state.config.settings.chromeFrame.assistantFrameStyle = "horizontal";
+	const wrapped = createWrappedRender(
+		"ThrowingAssistant",
+		"assistant",
+		ThrowingAssistantComponent.prototype.render,
+		() => createFakeTheme(),
+	);
+
+	assert.deepEqual(wrapped.call(new ThrowingAssistantComponent(), 30), ["fallback"]);
+	assert.equal(calls, 2);
 });
 
 test("inner render 抛异常时返回原始 render fallback", () => {
