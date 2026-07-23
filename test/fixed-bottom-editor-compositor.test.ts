@@ -19,6 +19,7 @@ import {
 	type FixedEditorTerminal,
 } from "../src/features/fixed-bottom-editor/compositor.ts";
 import type { FixedEditorCluster } from "../src/features/fixed-bottom-editor/cluster.ts";
+import { recordSemanticCodeBlock } from "../src/features/fixed-bottom-editor/semantic-selection.ts";
 
 function installSequence(): string {
 	return beginSynchronizedOutput() + enterAlternateScreen() + disableAlternateScrollMode() + "\x1b[?1002h\x1b[?1006h" + endSynchronizedOutput();
@@ -28,7 +29,14 @@ function resetSequence(): string {
 	return beginSynchronizedOutput() + resetScrollRegion() + "\x1b[?1006l\x1b[?1002l\x1b[?1000l" + enableAlternateScrollMode() + exitAlternateScreen() + showCursor() + endSynchronizedOutput();
 }
 
-function createHarness(options: { overlay?: boolean; overlayStack?: unknown[]; rootLines?: string[]; cluster?: FixedEditorCluster } = {}) {
+function createHarness(options: {
+	overlay?: boolean;
+	overlayStack?: unknown[];
+	rootLines?: string[];
+	renderRoot?: (width: number) => string[];
+	cluster?: FixedEditorCluster;
+	onCopySelection?: (text: string) => void;
+} = {}) {
 	const writes: string[] = [];
 	const renderCalls: number[] = [];
 	const doRenderCalls: string[] = [];
@@ -62,7 +70,7 @@ function createHarness(options: { overlay?: boolean; overlayStack?: unknown[]; r
 		},
 		render(width: number) {
 			renderCalls.push(width);
-			return options.rootLines ?? ["root-1", "root-2", "root-3", "root-4"];
+			return options.renderRoot?.(width) ?? options.rootLines ?? ["root-1", "root-2", "root-3", "root-4"];
 		},
 		doRender() {
 			doRenderCalls.push("doRender");
@@ -80,6 +88,7 @@ function createHarness(options: { overlay?: boolean; overlayStack?: unknown[]; r
 			renderClusterCalls += 1;
 			return cluster;
 		},
+		onCopySelection: options.onCopySelection,
 	});
 
 	return {
@@ -284,6 +293,31 @@ test("render 内容不足可滚动区域时补空行撑满 viewport", () => {
 	harness.compositor.install();
 
 	assert.deepEqual(harness.tui.render(20), ["root-1", "root-2", "", "", "", "", "", ""]);
+});
+
+test("viewport 鼠标拖选代码块时复制语义源码而非视觉 padding 与软换行", () => {
+	let copied = "";
+	const harness = createHarness({
+		onCopySelection: (text) => {
+			copied = text;
+		},
+		renderRoot: () => {
+			recordSemanticCodeBlock({
+				source: "alpha beta\n  gamma",
+				segments: [
+					{ renderedLine: " alpha ", text: "alpha", contentStart: 1, contentWidth: 5, breakAfter: "soft" },
+					{ renderedLine: "  beta ", text: " beta", contentStart: 1, contentWidth: 5, breakAfter: "hard" },
+					{ renderedLine: "   gamma ", text: "  gamma", contentStart: 1, contentWidth: 7, breakAfter: "none" },
+				],
+			});
+			return ["   alpha ", "    beta ", "     gamma "];
+		},
+	});
+	harness.compositor.install();
+	harness.tui.render(20);
+
+	assert.deepEqual(harness.input("\x1b[<0;1;1M\x1b[<0;20;3m"), [{ consume: true }]);
+	assert.equal(copied, "alpha beta\n  gamma");
 });
 
 test("滚动路径复用 rootLines 缓存，不随历史消息数量重复整树 render", () => {
