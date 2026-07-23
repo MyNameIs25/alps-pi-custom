@@ -23,6 +23,11 @@ export type BeautifiedInputSettings = {
 	enabled: boolean;
 };
 
+export type PrettyCodeblocksSettings = {
+	/** 美化 Markdown fenced code blocks。 */
+	enabled: boolean;
+};
+
 export type AnimationsSettings = {
 	/** 内置 Animations：控制底部 working/thinking/tool 与 hidden thinking 动画替换。 */
 	enabled: boolean;
@@ -83,6 +88,8 @@ export type AlpsPiSettings = {
 	fixedBottomEditor: FixedBottomEditorSettings;
 	/** 输入框线框美化配置。 */
 	beautifiedInput: BeautifiedInputSettings;
+	/** Markdown fenced code block 美化配置。 */
+	prettyCodeblocks: PrettyCodeblocksSettings;
 	/** 内置 Animations 配置。 */
 	animations: AnimationsSettings;
 	/** 底部输入框快捷键配置。 */
@@ -100,6 +107,9 @@ export const DEFAULT_SETTINGS: AlpsPiSettings = {
 		enabled: true,
 	},
 	beautifiedInput: {
+		enabled: true,
+	},
+	prettyCodeblocks: {
 		enabled: true,
 	},
 	animations: {
@@ -132,6 +142,7 @@ export function cloneDefaultSettings(): AlpsPiSettings {
 		chromeFrame: { ...DEFAULT_SETTINGS.chromeFrame },
 		fixedBottomEditor: { ...DEFAULT_SETTINGS.fixedBottomEditor },
 		beautifiedInput: { ...DEFAULT_SETTINGS.beautifiedInput },
+		prettyCodeblocks: { ...DEFAULT_SETTINGS.prettyCodeblocks },
 		animations: { ...DEFAULT_SETTINGS.animations },
 		shortcuts: { ...DEFAULT_SETTINGS.shortcuts },
 	};

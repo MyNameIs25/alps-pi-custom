@@ -32,6 +32,7 @@ test("读写持久化设置并合并缺失字段", () => {
 		settings.chromeFrame.compactEditTool = true;
 		settings.fixedBottomEditor.enabled = false;
 		settings.beautifiedInput.enabled = false;
+		settings.prettyCodeblocks.enabled = false;
 		settings.animations.enabled = false;
 		settings.animations.thinking = "aurora";
 		writePersistedSettings(settings, file);
@@ -42,6 +43,7 @@ test("读写持久化设置并合并缺失字段", () => {
 		const loaded = readPersistedSettings(file);
 		assert.equal(loaded.fixedBottomEditor.enabled, false);
 		assert.equal(loaded.beautifiedInput.enabled, false);
+		assert.equal(loaded.prettyCodeblocks.enabled, false);
 		assert.equal(loaded.animations.enabled, false);
 		assert.equal(loaded.animations.thinking, "aurora");
 		assert.equal("bottomStatus" in loaded, false);

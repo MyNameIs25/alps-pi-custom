@@ -39,11 +39,12 @@ pi install git:https://github.com/MrCKR/alps-pi
 
 ## 这是什么
 
-`alps-pi` 是我的 pi 美化扩展。目前它会给 pi 内置的主要消息块加统一外框，让对话、工具调用和执行结果在终端里更容易区分；也提供默认开启的固定底部输入框、输入框线框美化、内置 Animations 和内置 `alps` 主题。
+`alps-pi` 是我的 pi 美化扩展。目前它会给 pi 内置的主要消息块加统一外框，让对话、工具调用和执行结果在终端里更容易区分；也提供默认开启的 Pretty Codeblocks、固定底部输入框、输入框线框美化、内置 Animations 和内置 `alps` 主题。
 
 扩展特点：
 
 - 消息线框默认启用，无需每次手动打开。
+- Pretty Codeblocks 默认开启，会美化 Markdown fenced code blocks、保留语法高亮并隐藏反引号围栏。
 - 固定底部输入框默认开启，可以在 `/alps-pi` 设置界面关闭。
 - 美化输入框默认开启，会显示完整输入框线框，并把模型、thinking、上下文进度和耗时嵌入边框。
 - 内置 Animations 默认开启，会完整替代外部 `pi-animations` 的底部 Working/Thinking/Tool 动画，并兼容替换 Pi hidden thinking 的 `Thinking...`。
@@ -62,7 +63,7 @@ pi install git:https://github.com/MrCKR/alps-pi
 /alps-pi preview     预览美化线框样式
 ```
 
-`/alps-pi` 设置界面目前保留五个开关、一个 Assistant Frame 样式项、一个 Animations 配置项和一个快捷键配置项：
+`/alps-pi` 设置界面目前保留六个开关、一个 Assistant Frame 样式项、一个 Animations 配置项和一个快捷键配置项：
 
 ```text
 Message Frame       控制消息、工具与 bash 外框，默认 ON
@@ -71,6 +72,7 @@ Compact Tools       未展开 tool 只显示第一条有效文本行，默认 ON
 Compact Edit        允许 edit tool 也按极简模式展示，默认 OFF
 Fixed Input         控制实验性底部固定编辑器 runtime，默认 ON
 Beautified Input    控制输入框线框与嵌入边框状态，默认 ON
+Pretty Codeblocks   美化 Markdown fenced code blocks，默认 ON
 Animations          配置底部 Working/Thinking/Tool 与 hidden thinking 内置动画，默认 ON
 Shortcuts           管理底部输入框快捷键
 ```
@@ -109,6 +111,10 @@ Esc/q 关闭
 - footer
 - header
 - overlay
+
+开启 `Pretty Codeblocks` 后，扩展会美化所有 Markdown fenced code blocks：隐藏反引号围栏、显示语言标签、沿用 Pi 语法高亮，并使用独立背景色。该开关会立即安装或恢复 `Markdown.renderToken` patch，`session_shutdown` 时也会安全释放；如果该方法已被后续扩展接管，alps-pi 会跳过恢复，避免覆盖其它 wrapper。仍可通过 `PI_PRETTY_CODEBLOCKS_COMPACT=1`、`PI_PRETTY_CODEBLOCKS_BOX=1` 和 `PI_PRETTY_CODEBLOCKS_LANG=0` 调整显示。
+
+从独立 `pi-pretty-codeblocks` 迁移时，请先从 Pi packages 中移除 `https://github.com/vvv850/pi-pretty-codeblocks`，然后完整重启 Pi；不要同时加载两份 Markdown patch。第三方来源与 MIT 授权见 `THIRD_PARTY_NOTICES.md`。
 
 开启 `固定输入框` 后，扩展会临时接管 editor/footer 和 terminal 绘制，以实现“聊天区在上方滚动、输入框固定在底部”。这属于实验性绘制接管，也是独占 editor/footer 的能力：如果其它扩展同时接管 editor/footer，可能互斥；检测到必要 UI API 缺失或安装失败时会 fail closed 并自动关闭 Fixed Input。关闭开关或 `session_shutdown` 时会恢复 Pi 默认 editor/footer，并重置终端滚动区域和光标状态；reload/session replacement 的旧 runtime 不会清理新 session 已安装的 UI。当前 Pi 只对 editor 暴露可确认 owner 的 getter，footer 缺少公开 getter/owner token/disposable handle；alps-pi 会用保存的 footer component active sentinel 做保守清理，不能确认仍属 alps-pi 时会跳过清理，这是不改 picore 前提下的 partial mitigation。
 
@@ -158,8 +164,8 @@ toolError.border     error
 
 ## 安全策略
 
-- 扩展默认启用消息线框 patch；固定输入框、美化输入框和内置 Animations 默认开启。
-- 设置界面里的线框美化开关会恢复原始 render 方法；如果 render 已被后续扩展接管，alps-pi 会跳过恢复，避免覆盖其它 wrapper。
+- 扩展默认启用消息线框与 Pretty Codeblocks patch；固定输入框、美化输入框和内置 Animations 默认开启。
+- 设置界面里的线框美化与 Pretty Codeblocks 开关会恢复原始 render 方法；如果方法已被后续扩展接管，alps-pi 会跳过恢复，避免覆盖其它 wrapper。
 - patch 是幂等的，重复启用不会重复包裹。
 - 核心组件 patch 失败时会自动回滚。
 - 用户 prompt、extension status、消息正文进入 terminal 展示前会剥离 OSC/DCS/APC/PM 与非 SGR CSI；主题层生成的 SGR 颜色仍保留。
@@ -178,7 +184,7 @@ toolError.border     error
 @earendil-works/pi-tui          >=0.75.5 <0.76.0
 ```
 
-`alps-pi` 的 Message Frame、Fixed Input 与 Beautified Input 依赖 Pi 当前导出的 TUI component、`render(width)`、`ctx.ui.setEditorComponent`、`ctx.ui.setFooter`、terminal descriptor 等内部 UI 能力。不在上述窗口内的 Pi 版本不再声明兼容；运行时如果发现关键字段或方法缺失，对应功能会 fail closed 或跳过 patch，而不是继续覆盖原型或 editor/footer。
+`alps-pi` 的 Message Frame、Pretty Codeblocks、Fixed Input 与 Beautified Input 依赖 Pi 当前导出的 TUI component、`Markdown.renderToken`、`render(width)`、`ctx.ui.setEditorComponent`、`ctx.ui.setFooter`、terminal descriptor 等内部 UI 能力。不在上述窗口内的 Pi 版本不再声明兼容；运行时如果发现关键字段或方法缺失，对应功能会 fail closed 或跳过 patch，而不是继续覆盖原型或 editor/footer。
 
 ## 开发
 

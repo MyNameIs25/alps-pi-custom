@@ -36,6 +36,7 @@ test("README 说明设置面板项目", async () => {
 	assert.match(readme, /Compact Edit\s+允许 edit tool 也按极简模式展示，默认 OFF/);
 	assert.match(readme, /Fixed Input\s+控制实验性底部固定编辑器 runtime，默认 ON/);
 	assert.match(readme, /Beautified Input\s+控制输入框线框与嵌入边框状态，默认 ON/);
+	assert.match(readme, /Pretty Codeblocks\s+美化 Markdown fenced code blocks，默认 ON/);
 	assert.match(readme, /Animations\s+配置底部 Working\/Thinking\/Tool 与 hidden thinking 内置动画，默认 ON/);
 	assert.match(readme, /Shortcuts\s+管理底部输入框快捷键/);
 	assert.doesNotMatch(readme, /底部状态栏\s+显示模型/);

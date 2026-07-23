@@ -11,6 +11,13 @@ test("默认开启消息线框和 Tool 极简模式且默认不收起 edit", () 
 	assert.equal(DEFAULT_SETTINGS.chromeFrame.compactEditTool, false);
 });
 
+test("Pretty Codeblocks 默认开启并由 cloneDefaultSettings 独立复制", () => {
+	const cloned = cloneDefaultSettings();
+	assert.equal(DEFAULT_SETTINGS.prettyCodeblocks.enabled, true);
+	assert.equal(cloned.prettyCodeblocks.enabled, true);
+	assert.notEqual(cloned.prettyCodeblocks, DEFAULT_SETTINGS.prettyCodeblocks);
+});
+
 test("固定输入框、美化输入框和 Animations 默认开启且无 bottomStatus", () => {
 	assert.equal(DEFAULT_SETTINGS.fixedBottomEditor.enabled, true);
 	assert.equal(DEFAULT_SETTINGS.beautifiedInput.enabled, true);
@@ -30,6 +37,7 @@ test("cloneDefaultSettings 返回包含固定输入框和美化输入框的新�
 	assert.notEqual(cloned.chromeFrame, DEFAULT_SETTINGS.chromeFrame);
 	assert.notEqual(cloned.fixedBottomEditor, DEFAULT_SETTINGS.fixedBottomEditor);
 	assert.notEqual(cloned.beautifiedInput, DEFAULT_SETTINGS.beautifiedInput);
+	assert.notEqual(cloned.prettyCodeblocks, DEFAULT_SETTINGS.prettyCodeblocks);
 	assert.notEqual(cloned.animations, DEFAULT_SETTINGS.animations);
 	assert.notEqual(cloned.shortcuts, DEFAULT_SETTINGS.shortcuts);
 	assert.equal("bottomStatus" in cloned, false);
@@ -44,6 +52,9 @@ test("cloneDefaultSettings 返回包含固定输入框和美化输入框的新�
 			enabled: true,
 		},
 		beautifiedInput: {
+			enabled: true,
+		},
+		prettyCodeblocks: {
 			enabled: true,
 		},
 		animations: {

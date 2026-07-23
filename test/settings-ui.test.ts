@@ -60,6 +60,7 @@ test("设置界面展示英文设置名、中文描述和主题线框", () => {
 	assert.match(plain, /Compact Edit/);
 	assert.match(plain, /Fixed Input/);
 	assert.match(plain, /Beautified Input/);
+	assert.match(plain, /Pretty Codeblocks/);
 	assert.match(plain, /Animations/);
 	assert.match(plain, /Shortcuts/);
 	assert.match(plain, /控制消息、工具与 bash 外框/);
@@ -70,6 +71,7 @@ test("设置界面展示英文设置名、中文描述和主题线框", () => {
 	assert.match(plain, /Compact Edit\s+OFF/);
 	assert.match(plain, /Fixed Input\s+ON/);
 	assert.match(plain, /Beautified Input\s+ON/);
+	assert.match(plain, /Pretty Codeblocks\s+ON/);
 	assert.match(plain, /Animations\s+configure/);
 	assert.doesNotMatch(plain, /preview/i);
 	assert.doesNotMatch(plain, /Alps Pi 美化设置/);
@@ -150,6 +152,15 @@ test("设置界面第六项切换美化输入框并调用 runtime op", () => {
 	assert.equal(state.config.settings.beautifiedInput.enabled, false);
 	assert.deepEqual(fixedCalls, []);
 	assert.deepEqual(beautifiedInputCalls, [false]);
+});
+
+test("设置界面第七项切换 Pretty Codeblocks 并保存设置", () => {
+	const { state, changedCalls, component } = createPanel();
+	assert.equal(state.config.settings.prettyCodeblocks.enabled, true);
+	for (let i = 0; i < 6; i++) component.handleInput("\x1b[B");
+	component.handleInput(" ");
+	assert.equal(state.config.settings.prettyCodeblocks.enabled, false);
+	assert.equal(changedCalls.length, 1);
 });
 
 test("设置界面固定输入框启用失败时保留用户偏好 ON", () => {
@@ -327,11 +338,11 @@ test("快捷键设置保存后关闭捕获并返回快捷键页", () => {
 });
 
 function openAnimationsSettings(component: AlpsPiSettingsComponent): void {
-	for (let i = 0; i < 6; i++) component.handleInput("\x1b[B");
+	for (let i = 0; i < 7; i++) component.handleInput("\x1b[B");
 	component.handleInput(" ");
 }
 
 function openShortcutSettings(component: AlpsPiSettingsComponent): void {
-	for (let i = 0; i < 7; i++) component.handleInput("\x1b[B");
+	for (let i = 0; i < 8; i++) component.handleInput("\x1b[B");
 	component.handleInput(" ");
 }

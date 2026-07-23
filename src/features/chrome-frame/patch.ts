@@ -344,6 +344,10 @@ function normalizeSettings(settings: AlpsPiSettings | any, enabled?: boolean): A
 				...DEFAULT_CONFIG.settings.beautifiedInput,
 				...(settings.beautifiedInput ?? {}),
 			},
+			prettyCodeblocks: {
+				...DEFAULT_CONFIG.settings.prettyCodeblocks,
+				...(settings.prettyCodeblocks ?? {}),
+			},
 			animations: {
 				...DEFAULT_CONFIG.settings.animations,
 				...(settings.animations ?? {}),
@@ -366,6 +370,9 @@ function normalizeSettings(settings: AlpsPiSettings | any, enabled?: boolean): A
 		},
 		beautifiedInput: {
 			enabled: Boolean(settings?.beautifiedInput?.enabled ?? DEFAULT_CONFIG.settings.beautifiedInput.enabled),
+		},
+		prettyCodeblocks: {
+			enabled: Boolean(settings?.prettyCodeblocks?.enabled ?? DEFAULT_CONFIG.settings.prettyCodeblocks.enabled),
 		},
 		animations: {
 			...DEFAULT_CONFIG.settings.animations,
