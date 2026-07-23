@@ -13,11 +13,11 @@ function createMarkdown(text: string): Markdown {
 		heading: plain,
 		link: plain,
 		linkUrl: plain,
-		code: plain,
+		code: (value: string) => `\x1b[95m${value}\x1b[0m`,
 		codeBlock: plain,
 		codeBlockBorder: plain,
 		quote: plain,
-		quoteBorder: plain,
+		quoteBorder: (value: string) => `\x1b[94m${value}\x1b[0m`,
 		hr: plain,
 		listBullet: plain,
 		bold: plain,
@@ -28,59 +28,59 @@ function createMarkdown(text: string): Markdown {
 	});
 }
 
-test("启用后 fenced code block 显示语言标签、背景和语法高亮且隐藏反引号", () => {
+test("默认 fenced code block 使用上下分割线、无正文背景并保留语法高亮", () => {
 	const runtime = createPrettyCodeblocksRuntime({ fullWidth: false, boxStyle: false, showLangLabel: true });
 	try {
 		assert.equal(runtime.setEnabled(true), true);
 		const lines = createMarkdown("```ts\nconst value = 1;\n```").render(30);
-		const plain = stripAnsi(lines.join("\n"));
+		const plain = trimTrailingRenderPadding(lines).map(stripAnsi);
 
-		assert.match(plain, / ts /);
-		assert.match(plain, /const value = 1;/);
-		assert.doesNotMatch(plain, /```/);
-		assert.ok(lines.some((line) => line.includes("\x1b[48;2;34;36;58m")));
+		assert.match(plain[0]!, /^── ts ─+$/);
+		assert.match(lines[0]!, /\x1b\[94m──\x1b\[0m\x1b\[95m ts \x1b\[0m\x1b\[94m─+/);
+		assert.equal(plain[1], "const value = 1;");
+		assert.equal(plain.at(-1), "─".repeat(30));
+		assert.doesNotMatch(plain.join("\n"), /```/);
+		assert.ok(lines.every((line) => !line.includes("\x1b[48;2;34;36;58m")));
 		assert.ok(lines.some((line) => line.includes("\x1b[36m")));
 	} finally {
 		runtime.dispose();
 	}
 });
 
-test("普通 code block 在背景内保留一格横向 padding", () => {
+test("默认 code block 正文没有 Pretty 横向 padding", () => {
 	const runtime = createPrettyCodeblocksRuntime({ fullWidth: false, boxStyle: false, showLangLabel: false });
 	try {
 		runtime.setEnabled(true);
-		const line = createMarkdown("```ts\nvalue\n```").render(12)[0]!;
-		const background = "\x1b[48;2;34;36;58m";
-		const backgroundText = line.slice(background.length, line.lastIndexOf("\x1b[0m"));
-		assert.equal(stripAnsi(backgroundText), " value ");
+		const lines = createMarkdown("```ts\nvalue\n```").render(12);
+		assert.equal(stripAnsi(trimTrailingRenderPadding([lines[1]!])[0]!), "value");
+		assert.ok(lines.every((line) => !line.includes("\x1b[48;2;34;36;58m")));
 	} finally {
 		runtime.dispose();
 	}
 });
 
-test("默认 code block 背景只覆盖内容与一格 padding", () => {
+test("默认 code block 在无语言标签时仍显示等宽上下分割线", () => {
 	const runtime = createPrettyCodeblocksRuntime({ boxStyle: false, showLangLabel: false });
 	try {
 		runtime.setEnabled(true);
-		const line = createMarkdown("```ts\nvalue\n```").render(12)[0]!;
-		const background = "\x1b[48;2;34;36;58m";
-		const backgroundText = line.slice(background.length, line.lastIndexOf("\x1b[0m"));
-		assert.equal(stripAnsi(backgroundText), " value ");
+		const lines = trimTrailingRenderPadding(createMarkdown("```ts\nvalue\n```").render(12)).map(stripAnsi);
+		assert.deepEqual(lines, ["─".repeat(12), "value", "─".repeat(12)]);
 	} finally {
 		runtime.dispose();
 	}
 });
 
-test("默认 code block 换行后不会留下整行宽度的可复制空格", () => {
+test("默认 code block 视觉换行正文没有背景或布局尾随空格", () => {
 	const runtime = createPrettyCodeblocksRuntime({ boxStyle: false, showLangLabel: false });
 	try {
 		runtime.setEnabled(true);
 		const rendered = createMarkdown("```sh\nalpha beta gamma\n```").render(10);
-		const copiedLines = trimTrailingRenderPadding(rendered).map(stripAnsi);
+		const copiedLines = trimTrailingRenderPadding(rendered.slice(1, -1)).map(stripAnsi);
 		assert.ok(copiedLines.length > 1);
 		for (const line of copiedLines) {
-			assert.ok(line.length - line.trimEnd().length <= 1, JSON.stringify(line));
+			assert.equal(line.length - line.trimEnd().length, 0, JSON.stringify(line));
 		}
+		assert.ok(rendered.every((line) => !line.includes("\x1b[48;2;34;36;58m")));
 	} finally {
 		runtime.dispose();
 	}
@@ -100,13 +100,15 @@ test("显式 full-width code block 仍可补齐整行背景", () => {
 test("环境变量可恢复 full-width 并兼容旧 COMPACT 开关", () => {
 	const previousFullWidth = process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH;
 	const previousCompact = process.env.PI_PRETTY_CODEBLOCKS_COMPACT;
-	const renderBackgroundText = () => {
+	const renderMode = () => {
 		const runtime = createPrettyCodeblocksRuntime({ boxStyle: false, showLangLabel: false });
 		try {
 			runtime.setEnabled(true);
-			const line = createMarkdown("```ts\nvalue\n```").render(12)[0]!;
-			const background = "\x1b[48;2;34;36;58m";
-			return stripAnsi(line.slice(background.length, line.lastIndexOf("\x1b[0m")));
+			const rendered = createMarkdown("```ts\nvalue\n```").render(12);
+			return {
+				lines: trimTrailingRenderPadding(rendered).map(stripAnsi),
+				hasBackground: rendered.some((line) => line.includes("\x1b[48;2;34;36;58m")),
+			};
 		} finally {
 			runtime.dispose();
 		}
@@ -114,14 +116,17 @@ test("环境变量可恢复 full-width 并兼容旧 COMPACT 开关", () => {
 	try {
 		process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH = "1";
 		process.env.PI_PRETTY_CODEBLOCKS_COMPACT = "1";
-		assert.equal(renderBackgroundText(), " value      ");
+		assert.deepEqual(renderMode(), { lines: [" value      "], hasBackground: true });
 
 		delete process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH;
 		process.env.PI_PRETTY_CODEBLOCKS_COMPACT = "0";
-		assert.equal(renderBackgroundText(), " value      ");
+		assert.deepEqual(renderMode(), { lines: [" value      "], hasBackground: true });
 
 		process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH = "0";
-		assert.equal(renderBackgroundText(), " value ");
+		assert.deepEqual(renderMode(), {
+			lines: ["─".repeat(12), "value", "─".repeat(12)],
+			hasBackground: false,
+		});
 	} finally {
 		if (previousFullWidth === undefined) delete process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH;
 		else process.env.PI_PRETTY_CODEBLOCKS_FULL_WIDTH = previousFullWidth;
@@ -130,7 +135,7 @@ test("环境变量可恢复 full-width 并兼容旧 COMPACT 开关", () => {
 	}
 });
 
-test("普通 code block 的 padding 在窄宽度下不会溢出", () => {
+test("默认分割线 code block 在窄宽度下不会溢出", () => {
 	const runtime = createPrettyCodeblocksRuntime({ fullWidth: false, boxStyle: false, showLangLabel: false });
 	try {
 		runtime.setEnabled(true);
@@ -138,6 +143,19 @@ test("普通 code block 的 padding 在窄宽度下不会溢出", () => {
 			const lines = createMarkdown("```ts\nvalue\n```").render(width);
 			assert.ok(lines.every((line) => stripAnsi(line).length <= width), `width=${width}`);
 		}
+	} finally {
+		runtime.dispose();
+	}
+});
+
+test("默认无背景正文保留源码真实缩进", () => {
+	const runtime = createPrettyCodeblocksRuntime({ fullWidth: false, boxStyle: false, showLangLabel: false });
+	try {
+		runtime.setEnabled(true);
+		const lines = trimTrailingRenderPadding(
+			createMarkdown("```python\nif ready:\n    print('ok')\n```").render(30),
+		).map(stripAnsi);
+		assert.deepEqual(lines.slice(1, -1), ["if ready:", "    print('ok')"]);
 	} finally {
 		runtime.dispose();
 	}

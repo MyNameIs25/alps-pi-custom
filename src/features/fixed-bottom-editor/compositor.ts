@@ -3,6 +3,12 @@
 import { isKeyRelease, matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { FixedEditorCluster } from "./cluster.ts";
 import { matchesConfiguredShortcut } from "../bottom-input/shortcuts.ts";
+import {
+  captureSemanticRender,
+  getSemanticSelectedText,
+  locateSemanticCodeBlocks,
+  type LocatedSemanticCodeBlock,
+} from "./semantic-selection.ts";
 
 type ProcessWithExit = Pick<typeof process, "once" | "removeListener">;
 
@@ -236,6 +242,7 @@ export class FixedBottomEditorCompositor {
 	private maxScrollOffset = 0;
 	private lastRootLineCount = 0;
 	private rootLines: string[] = [];
+	private semanticCodeBlocks: LocatedSemanticCodeBlock[] = [];
 	private visibleRootStart = 0;
 	private visibleRootLines: string[] = [];
 	private visibleClusterLines: string[] = [];
@@ -512,8 +519,9 @@ export class FixedBottomEditorCompositor {
 		const renderWidth = Math.max(1, Math.floor(width));
 		const cluster = this.getCluster(renderWidth, rawRows);
 		const scrollableRows = Math.max(1, rawRows - cluster.lines.length);
-		const lines = this.originalRender.call(this.tui, renderWidth, ...args);
-		this.rootLines = Array.isArray(lines) ? lines : [];
+		const captured = captureSemanticRender(() => this.originalRender!.call(this.tui, renderWidth, ...args));
+		this.rootLines = Array.isArray(captured.value) ? captured.value : [];
+		this.semanticCodeBlocks = locateSemanticCodeBlocks(this.rootLines, captured.blocks);
 		if (this.scrollOffset > 0 && this.lastRootLineCount > 0 && this.rootLines.length > this.lastRootLineCount) {
 			this.scrollOffset += this.rootLines.length - this.lastRootLineCount;
 		}
@@ -890,6 +898,10 @@ export class FixedBottomEditorCompositor {
 		const start = compareSelectionPoints(this.selectionAnchor, this.selectionFocus) <= 0 ? this.selectionAnchor : this.selectionFocus;
 		const end = start === this.selectionAnchor ? this.selectionFocus : this.selectionAnchor;
 		if (start.line === end.line && start.col === end.col) return "";
+		if (this.selectionArea === "root") {
+			const semanticText = getSemanticSelectedText(this.semanticCodeBlocks, start, end);
+			if (semanticText !== undefined) return semanticText;
+		}
 		const lines = this.selectionArea === "root" ? this.rootLines : this.visibleClusterLines;
 		const selected: string[] = [];
 		for (let lineIndex = start.line; lineIndex <= end.line; lineIndex++) {

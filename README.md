@@ -112,7 +112,7 @@ Esc/q 关闭
 - header
 - overlay
 
-开启 `Pretty Codeblocks` 后，扩展会美化所有 Markdown fenced code blocks：隐藏反引号围栏、显示语言标签、沿用 Pi 语法高亮，并使用只包裹内容与一格 padding 的独立背景色，避免视觉换行时把整行空格复制进剪贴板。该开关会立即安装或恢复 `Markdown.renderToken` patch，`session_shutdown` 时也会安全释放；如果该方法已被后续扩展接管，alps-pi 会跳过恢复，避免覆盖其它 wrapper。可通过 `PI_PRETTY_CODEBLOCKS_FULL_WIDTH=1` 恢复整行背景，也可使用 `PI_PRETTY_CODEBLOCKS_BOX=1` 和 `PI_PRETTY_CODEBLOCKS_LANG=0` 调整显示；旧的 `PI_PRETTY_CODEBLOCKS_COMPACT=0/1` 仍保持兼容。
+开启 `Pretty Codeblocks` 后，扩展会美化所有 Markdown fenced code blocks：隐藏反引号围栏、在顶部分割线嵌入语言标签、使用底部分割线收束代码块，并保留 Pi 语法高亮；默认正文没有背景色，也不添加 Pretty 横向 padding。固定输入框 viewport 开启时，鼠标拖选单个代码块会从语义源码复制，自动排除 Assistant/Markdown 布局空格，并把终端视觉软换行还原为源码逻辑行。该开关会立即安装或恢复 `Markdown.renderToken` patch，`session_shutdown` 时也会安全释放；如果该方法已被后续扩展接管，alps-pi 会跳过恢复，避免覆盖其它 wrapper。可通过 `PI_PRETTY_CODEBLOCKS_FULL_WIDTH=1` 恢复整行背景，也可使用 `PI_PRETTY_CODEBLOCKS_BOX=1` 和 `PI_PRETTY_CODEBLOCKS_LANG=0` 调整显示；旧的 `PI_PRETTY_CODEBLOCKS_COMPACT=0/1` 仍保持兼容。
 
 从独立 `pi-pretty-codeblocks` 迁移时，请先从 Pi packages 中移除 `https://github.com/vvv850/pi-pretty-codeblocks`，然后完整重启 Pi；不要同时加载两份 Markdown patch。第三方来源与 MIT 授权见 `THIRD_PARTY_NOTICES.md`。
 
